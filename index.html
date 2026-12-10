@@ -62,6 +62,20 @@ input[type=range]{width:120px;accent-color:var(--accent);height:38px}
 .cnt.now{fill:var(--accent)}
 .mz{fill:transparent;cursor:pointer}
 #staff>:not(.mz):not(.nt){pointer-events:none}
+/* phones: compact song controls, short labels, section buttons scroll sideways */
+@media(max-width:760px),(orientation:landscape) and (max-height:520px){
+.songbar{gap:4px 6px}
+.songbar .btn{min-height:30px;padding:0 9px;font-size:12px}
+.songbar .btn.chip{min-width:28px;padding:0 6px}
+.songbar input[type=range]{height:30px}
+.songbar label{font-size:12px;gap:4px}
+.songbar .sep{display:none}
+#songSecs{flex:1 1 120px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#songSecs::-webkit-scrollbar{display:none}
+.songbar input[type=range]{width:64px}
+.songinfo{font-size:11px}
+.long{display:none}
+}
 /* phone held sideways: too short to stack, so the kit goes left and the score right */
 @media(orientation:landscape) and (max-height:520px){
 body{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr)}
@@ -101,14 +115,14 @@ input[type=range]{width:90px;height:34px}
 
 <section class="sheet">
   <div class="songbar" id="songBar" hidden>
-    <label class="btn ghost" for="songFile">曲を開く</label><input type="file" id="songFile" accept="application/json,.json,text/plain" hidden>
+    <label class="btn ghost" for="songFile"><span class="long">曲を</span>開く</label><input type="file" id="songFile" accept="application/json,.json,text/plain" hidden>
     <button class="btn" id="songPlay">▶ 再生</button>
     <label for="songTempo">テンポ <input type="range" id="songTempo" min="40" max="180" step="1" value="106"><span class="bpm" id="songBpm">106</span></label>
-    <button class="btn ghost" id="songTempoReset">原曲に戻す</button>
+    <button class="btn ghost" id="songTempoReset">原曲<span class="long">に戻す</span></button>
     <span class="sep"></span>
     <button class="btn ghost" id="songTop" aria-label="最初へ">⏮</button>
-    <button class="btn ghost" id="songPrev">◀ 前の行</button>
-    <button class="btn ghost" id="songNext">次の行 ▶</button>
+    <button class="btn ghost" id="songPrev" aria-label="前の行">◀<span class="long"> 前の行</span></button>
+    <button class="btn ghost" id="songNext" aria-label="次の行"><span class="long">次の行 </span>▶</button>
     <span class="sep"></span>
     <span id="songSecs" class="songbar"></span>
     <span class="songinfo" id="songInfo"></span>
@@ -223,6 +237,7 @@ const card=()=>{if(st.mode==='song')songInfo()};
 /* ---------- selection & visuals ---------- */
 const select=id=>{
   st.sel=id;
+  if(!id){document.querySelectorAll('#kit .pc.on, #staff .nt.on').forEach(g=>g.classList.remove('on'));const b=document.getElementById('band');if(b)b.innerHTML='';card();return}
   document.querySelectorAll('#kit .pc').forEach(g=>g.classList.toggle('on',g.dataset.i===id));
   document.querySelectorAll('#staff .nt').forEach(g=>g.classList.toggle('on',g.dataset.i===id));
   const p=INST[id].p,b=document.getElementById('band');
@@ -303,7 +318,7 @@ const tick=()=>{
 const stop=()=>{st.playing=false;clearInterval(timer);$('play').textContent='▶ 再生';const ph=document.getElementById('ph');if(ph)ph.setAttribute('x',-100);document.querySelectorAll('#staff .cnt').forEach(c=>c.classList.remove('now'))};
 $('play').addEventListener('click',()=>{
   if(st.playing)return stop();
-  ac();st.playing=true;step=0;nextT=ctx.currentTime+.08;$('play').textContent='■ 停止';tick();timer=setInterval(tick,25);
+  select(null);ac();st.playing=true;step=0;nextT=ctx.currentTime+.08;$('play').textContent='■ 停止';tick();timer=setInterval(tick,25);
 });
 $('tempo').addEventListener('input',e=>{$('bpmv').textContent=e.target.value});
 
@@ -408,7 +423,7 @@ const songStep=()=>{
     if(song.u>=32){song.u=0;if(song.m+1>=song.bars.length){clearInterval(song.timer);setTimeout(songStop,Math.max(0,(song.nextT-ctx.currentTime)*1000)+1500);return}song.m++}
   }
 };
-const songStart=()=>{ac();song.playing=true;song.m=song.view;song.u=0;song.shown=-1;song.nextT=ctx.currentTime+.1;$('songPlay').textContent='■ 停止';songStep();song.timer=setInterval(()=>{if(song.playing)songStep()},25)};
+const songStart=()=>{select(null);ac();song.playing=true;song.m=song.view;song.u=0;song.shown=-1;song.nextT=ctx.currentTime+.1;$('songPlay').textContent='■ 停止';songStep();song.timer=setInterval(()=>{if(song.playing)songStep()},25)};
 const songStop=()=>{song.playing=false;clearInterval(song.timer);$('songPlay').textContent='▶ 再生';const ph=document.getElementById('sph');if(ph)ph.setAttribute('x',-100);document.querySelectorAll('#staff .nt.now').forEach(n=>n.classList.remove('now'))};
 $('songPlay').addEventListener('click',()=>{if(!song.data)return $('songFile').click();if(song.playing)return songStop();songStart()});
 $('songTempo').addEventListener('input',e=>{$('songBpm').textContent=e.target.value});

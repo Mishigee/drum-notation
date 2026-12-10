@@ -1,7 +1,7 @@
 // アプリ一式を端末に保存して、ネットがなくても動くようにする。
 // ページ本体（index.html）はネット優先：つながっていれば毎回最新版を表示し、保存分も更新する。
 // つながらない・3秒以上かかるときだけ保存分を使う。画像と音は保存分を優先（変わらないため）。
-const CACHE = 'drum-notation-v10';
+const CACHE = 'drum-notation-v12';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './kit.jpg',
   './sounds/bd.wav', './sounds/sn.wav', './sounds/tom1.wav', './sounds/tom2.wav', './sounds/ft.wav', './sounds/hh.wav', './sounds/hho.wav', './sounds/hp.wav', './sounds/ride.wav', './sounds/crash.wav'];
 
