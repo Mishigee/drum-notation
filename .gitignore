@@ -1,0 +1,6 @@
+# original multi-mic FLAC sources (the app uses the premixed WAVs in sounds/)
+sounds_src/
+# vault decoy files
+*.DOCX
+songs_src/
+songs/

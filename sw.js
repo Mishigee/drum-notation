@@ -1,6 +1,7 @@
 // 初回アクセス時にアプリ一式をiPadに保存し、以後はネットなしでも保存分から表示する
-const CACHE = 'drum-notation-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'drum-notation-v7';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './kit.jpg',
+  './sounds/bd.wav', './sounds/sn.wav', './sounds/tom1.wav', './sounds/tom2.wav', './sounds/ft.wav', './sounds/hh.wav', './sounds/hho.wav', './sounds/hp.wav', './sounds/ride.wav', './sounds/crash.wav'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
