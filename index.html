@@ -62,7 +62,19 @@ input[type=range]{width:120px;accent-color:var(--accent);height:38px}
 .cnt.now{fill:var(--accent)}
 .mz{fill:transparent;cursor:pointer}
 #staff>:not(.mz):not(.nt){pointer-events:none}
-@media(max-width:760px){html,body{height:auto}body{grid-template-rows:auto auto auto}.kit{height:min(62vw,420px)}.tools{margin-left:0}.staff svg{max-height:none}}
+/* phone held sideways: too short to stack, so the kit goes left and the score right */
+@media(orientation:landscape) and (max-height:520px){
+body{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto minmax(0,1fr)}
+header{grid-column:1/-1;padding-top:4px;padding-bottom:4px}
+h1{display:none}
+.kit{grid-column:1;grid-row:2}
+.sheet{grid-column:2;grid-row:2;border-top:0;border-left:1px solid var(--edge);overflow-y:auto;justify-content:center}
+.staff svg{max-height:none}
+.seg button{min-height:32px;padding:0 10px}
+.btn{min-height:34px;padding:0 10px}
+input[type=range]{width:90px;height:34px}
+}
+@media(max-width:760px) and (orientation:portrait){html,body{height:auto}body{grid-template-rows:auto auto auto}.kit{height:min(62vw,420px)}.tools{margin-left:0}.staff svg{max-height:none}}
 @media(prefers-reduced-motion:reduce){.pc.hit .o{animation:none}}
 </style>
 </head>
@@ -311,7 +323,7 @@ const colW=g=>12+10*Math.log2(Math.max(g,1));
 const layoutLine=i=>{const [a,b]=lineRange(i),ms=[];let tot=0;
   for(let mi=a;mi<=b;mi++){const ts=new Set([0,8,16,24,...song.bars[mi].keys()]);const cols=[...ts].sort((x,y)=>x-y);let w=26;const xs=[];
     cols.forEach((t,k)=>{xs.push([t,w]);w+=colW((k+1<cols.length?cols[k+1]:32)-t)});w+=8;ms.push({mi,xs,w});tot+=w}
-  const full=LX1-LX0,avail=ms.length<4?full*ms.length/4:full,k=avail/tot;let x=LX0;
+  const x0=i===0?104:LX0,full=LX1-x0,avail=ms.length<4?full*ms.length/4:full,k=avail/tot;let x=x0;
   for(const m of ms){m.x=x;m.xs=m.xs.map(([t,v])=>[t,x+v*k]);m.w*=k;x+=m.w}
   return{i,a,b,ms,end:x}};
 const X=(mi,t)=>{const m=song.lay&&song.lay.ms.find(q=>q.mi===mi);if(!m)return -100;let p=m.xs[0];for(const q of m.xs){if(q[0]<=t)p=q;else{return p[1]+(q[1]-p[1])*(t-p[0])/(q[0]-p[0])}}const e=m.x+m.w-8;return p[1]+(e-p[1])*(t-p[0])/(32-p[0])};
@@ -349,7 +361,7 @@ const songSVG=()=>{
   for(const m of L.ms)s+=`<rect class="mz" data-mi="${m.mi}" x="${m.x}" y="0" width="${m.w}" height="250"/>`;
   for(let k=0;k<5;k++)s+=`<line x1="20" x2="${L.end}" y1="${SY(k*2)}" y2="${SY(k*2)}" stroke="var(--ink)" stroke-width="1.6"/>`;
   s+=`<rect x="38" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/><rect x="51" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/>`;
-  if(L.i===0)s+=`<text x="${LX0-4}" y="${SY(6)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text><text x="${LX0-4}" y="${SY(2)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text>`;
+  if(L.i===0)s+=`<text x="84" y="${SY(6)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text><text x="84" y="${SY(2)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text>`;
   s+=`<text x="22" y="${SY(8)-14}" font-size="17" fill="var(--muted)">${L.a+1}</text>`;
   s+=`<rect id="sph" x="-100" y="40" width="28" height="186" rx="8" fill="var(--accent)" opacity=".16"/>`;
   for(const m of L.ms){const mi=m.mi,x1=m.x+m.w,sec=song.data.sections&&song.data.sections[mi+1],mk=song.data.marks&&song.data.marks[mi+1];
