@@ -32,6 +32,7 @@ h1{margin:0;font-size:17px;line-height:1.1;font-weight:900}
 .btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--edge);display:inline-flex;align-items:center;cursor:pointer}
 .btn.chip{min-width:38px;padding:0 10px;background:var(--panel);color:var(--ink);border:1px solid var(--edge)}
 .btn.chip.cur{background:var(--ink);color:var(--bg)}
+.chips>.btn{flex:none}
 .nt.now{color:var(--accent)}
 .btn:focus-visible,.seg button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -70,8 +71,9 @@ input[type=range]{width:120px;accent-color:var(--accent);height:38px}
 .songbar input[type=range]{height:30px}
 .songbar label{font-size:12px;gap:4px}
 .songbar .sep{display:none}
-#songSecs{flex:1 1 120px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#songSecs::-webkit-scrollbar{display:none}
+.chips{flex:1 1 120px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+#phrBar .chips{flex-basis:100%}
 .songbar input[type=range]{width:64px}
 .songinfo{font-size:11px}
 .long{display:none}
@@ -97,14 +99,10 @@ input[type=range]{width:90px;height:34px}
   <h1>ドラム譜の読み方</h1>
   <div class="seg" role="group" aria-label="モード">
     <button id="m-map" aria-pressed="true">音の位置</button>
-    <button id="m-beat" aria-pressed="false">8ビートを読む</button>
+    <button id="m-phrase" aria-pressed="false">フレーズサンプル</button>
     <button id="m-song" aria-pressed="false">曲を再生</button>
   </div>
   <div class="tools">
-    <span id="beatTools" class="tools" hidden>
-      <button class="btn" id="play">▶ 再生</button>
-      <label for="tempo">テンポ <input type="range" id="tempo" min="50" max="140" step="5" value="80"><span class="bpm" id="bpmv">80</span></label>
-    </span>
     <label for="showLbl"><input type="checkbox" id="showLbl" checked> 名前を表示</label>
   </div>
 </header>
@@ -114,6 +112,17 @@ input[type=range]{width:90px;height:34px}
 </section>
 
 <section class="sheet">
+  <div class="songbar" id="phrBar" hidden>
+    <span id="phrCats" class="songbar chips"></span>
+    <span class="sep"></span>
+    <span id="phrList" class="songbar chips"></span>
+  </div>
+  <div class="songbar" id="phrBar2" hidden>
+    <button class="btn" id="phrPlay">▶ 再生</button>
+    <label for="phrTempo">テンポ <input type="range" id="phrTempo" min="40" max="180" step="1" value="90"><span class="bpm" id="phrBpm">90</span></label>
+    <button class="btn ghost" id="phrTempoReset">標準<span class="long">に戻す</span></button>
+    <span class="songinfo" id="phrInfo"></span>
+  </div>
   <div class="songbar" id="songBar" hidden>
     <label class="btn ghost" for="songFile"><span class="long">曲を</span>開く</label><input type="file" id="songFile" accept="application/json,.json,text/plain" hidden>
     <button class="btn" id="songPlay">▶ 再生</button>
@@ -124,7 +133,7 @@ input[type=range]{width:90px;height:34px}
     <button class="btn ghost" id="songPrev" aria-label="前の行">◀<span class="long"> 前の行</span></button>
     <button class="btn ghost" id="songNext" aria-label="次の行"><span class="long">次の行 </span>▶</button>
     <span class="sep"></span>
-    <span id="songSecs" class="songbar"></span>
+    <span id="songSecs" class="songbar chips"></span>
     <span class="songinfo" id="songInfo"></span>
   </div>
   <div class="staff"><svg id="staff" viewBox="0 0 1000 250" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ドラム譜"></svg></div>
@@ -148,11 +157,9 @@ const INST={
 };
 const ORDER=['hp','bd','ft','sn','tom2','tom1','hh','ride','crash'];
 const ACCENT=(x,y)=>`<path d="M${x-8},${y-5}L${x+8},${y}L${x-8},${y+5}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
-const PAT={hh:[0,1,2,3,4,5,6,7],sn:[2,6],bd:[0,4]};
-const COUNTS=['1','&','2','&','3','&','4','&'];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem('drum-'+k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem('drum-'+k,v)}catch(e){}}};
-const st={mode:store.get('mode','map'),sel:'sn',playing:false,hhOpen:false};
+const st={mode:({beat:'phrase'})[store.get('mode','map')]||store.get('mode','map'),sel:'sn',playing:false,hhOpen:false};
 const OPENMARK=(x,y)=>`<circle cx="${x}" cy="${y}" r="5.5" fill="none" stroke="currentColor" stroke-width="2.2"/>`;
 
 /* ---------- drum kit: photo (kit.jpg, 2000x1125 coordinate space) + tap zones traced from the photo ---------- */
@@ -213,24 +220,6 @@ const mapSVG=()=>{
   });
   return s;
 };
-const SX=i=>178+i*100;
-const beatSVG=()=>{
-  let s=frame(true)+`<rect id="ph" x="-100" y="12" width="64" height="200" rx="10" fill="var(--accent)" opacity=".14"/>`;
-  const top=Y(9)-50;
-  for(let i=0;i<8;i++){
-    const x=SX(i),low=PAT.sn.includes(i)?Y(5):Y(9);
-    s+=`<line x1="${x+7.6}" x2="${x+7.6}" y1="${low}" y2="${top}" stroke="var(--ink)" stroke-width="2"/>`;
-    for(const id of ['hh','sn','bd'])if(PAT[id].includes(i)){
-      const d=INST[id],y=Y(d.p);
-      s+=`<g class="nt" data-i="${id}"><rect x="${x-22}" y="${y-14}" width="44" height="28" fill="transparent"/>${head(x,y,d.h)}${id==='hh'&&st.hhOpen?OPENMARK(x,top-13):''}${id==='bd'?`<line x1="${x-7.6}" x2="${x-7.6}" y1="${y}" y2="${y+48}" stroke="currentColor" stroke-width="2"/>`:''}</g>`;
-    }
-    if(i===2||i===6){const t=Y(-1)+8;s+=`<path d="M${x-3},${t}l7,9l-6,7l6,8c-7,-3-11,1-5,7" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round"/>`}
-    s+=`<text class="cnt" data-c="${i}" x="${x}" y="240">${COUNTS[i]}</text>`;
-  }
-  for(let i=0;i<8;i+=2)s+=`<rect x="${SX(i)+6.6}" y="${top}" width="${SX(i+1)-SX(i)+2}" height="7" fill="var(--ink)"/>`;
-  return s;
-};
-
 /* ---------- info card (removed by request) ---------- */
 const card=()=>{if(st.mode==='song')songInfo()};
 
@@ -247,12 +236,11 @@ const select=id=>{
 const flash=id=>{const g=document.querySelector(`#kit .pc[data-i="${id}"]`);if(!g)return;g.classList.remove('hit');void g.getBoundingClientRect();g.classList.add('hit')};
 const render=()=>{
   $('staff').setAttribute('viewBox',st.mode==='song'?`0 0 ${SONG_W} 250`:'0 0 1000 250');
-  if(st.mode==='song'){$('staff').innerHTML=songSVG();songSecs()}else $('staff').innerHTML=st.mode==='map'?mapSVG():beatSVG();
-  $('m-song').setAttribute('aria-pressed',st.mode==='song');
-  $('songBar').hidden=st.mode!=='song';
-  $('m-map').setAttribute('aria-pressed',st.mode==='map');
-  $('m-beat').setAttribute('aria-pressed',st.mode==='beat');
-  $('beatTools').hidden=st.mode!=='beat';
+  if(st.mode==='song'){$('staff').innerHTML=songSVG();songSecs()}
+  else if(st.mode==='phrase'){$('staff').innerHTML=phrSVG();phrBar()}
+  else $('staff').innerHTML=mapSVG();
+  for(const m of ['map','phrase','song'])$('m-'+m).setAttribute('aria-pressed',st.mode===m);
+  $('songBar').hidden=st.mode!=='song';$('phrBar').hidden=$('phrBar2').hidden=st.mode!=='phrase';
   select(st.sel);
 };
 
@@ -299,29 +287,6 @@ const sound=(id,t,force)=>{ac();t=t===undefined?ctx.currentTime:t;const key=forc
   const src=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=LEVEL[key];src.buffer=BUF[key];src.connect(g);g.connect(out);src.start(t);
   if(key==='hho')openG.push(g)};
 
-/* ---------- 8-beat playback ---------- */
-let step=0,nextT=0,timer=null;
-const showStep=i=>{
-  const ph=document.getElementById('ph');if(ph)ph.setAttribute('x',SX(i)-32);
-  document.querySelectorAll('#staff .cnt').forEach(c=>c.classList.toggle('now',+c.dataset.c===i));
-  for(const id in PAT)if(PAT[id].includes(i))flash(id);
-};
-const tick=()=>{
-  const bpm=+$('tempo').value;
-  while(nextT<ctx.currentTime+.12){
-    const i=step,t=nextT;
-    for(const id in PAT)if(PAT[id].includes(i))sound(id,t);
-    setTimeout(()=>{if(st.playing)showStep(i)},Math.max(0,(t-ctx.currentTime)*1000));
-    step=(step+1)%8;nextT+=60/bpm/2;
-  }
-};
-const stop=()=>{st.playing=false;clearInterval(timer);$('play').textContent='▶ 再生';const ph=document.getElementById('ph');if(ph)ph.setAttribute('x',-100);document.querySelectorAll('#staff .cnt').forEach(c=>c.classList.remove('now'))};
-$('play').addEventListener('click',()=>{
-  if(st.playing)return stop();
-  select(null);ac();st.playing=true;step=0;nextT=ctx.currentTime+.08;$('play').textContent='■ 停止';tick();timer=setInterval(tick,25);
-});
-$('tempo').addEventListener('input',e=>{$('bpmv').textContent=e.target.value});
-
 /* ---------- song demo (song file = drum-notation-song/1 JSON, loaded from the device, never bundled) ---------- */
 /* one line of the original score at a time ("lines" = first measure of each original line, 1-based) */
 const HANDS=new Set(['crash','ride','hh','hho','tom1','tom2','sn','ft']);
@@ -335,13 +300,15 @@ const lineIdx=m=>{let i=0;while(i+1<song.lines.length&&song.lines[i+1]-1<=m)i++;
 const lineRange=i=>[song.lines[i]-1,(i+1<song.lines.length?song.lines[i+1]-1:song.bars.length)-1];
 /* horizontal layout: every onset and every beat start is a column; a column's width grows with the time to the next one */
 const colW=g=>12+10*Math.log2(Math.max(g,1));
-const layoutLine=i=>{const [a,b]=lineRange(i),ms=[];let tot=0;
-  for(let mi=a;mi<=b;mi++){const ts=new Set([0,8,16,24,...song.bars[mi].keys()]);const cols=[...ts].sort((x,y)=>x-y);let w=26;const xs=[];
+let LAY=null;
+const layoutBars=(bars,mis,x0,avail)=>{const ms=[];let tot=0;
+  for(const mi of mis){const cols=[...new Set([0,8,16,24,...bars[mi].keys()])].sort((x,y)=>x-y);let w=26;const xs=[];
     cols.forEach((t,k)=>{xs.push([t,w]);w+=colW((k+1<cols.length?cols[k+1]:32)-t)});w+=8;ms.push({mi,xs,w});tot+=w}
-  const x0=i===0?104:LX0,full=LX1-x0,avail=ms.length<4?full*ms.length/4:full,k=avail/tot;let x=x0;
-  for(const m of ms){m.x=x;m.xs=m.xs.map(([t,v])=>[t,x+v*k]);m.w*=k;x+=m.w}
-  return{i,a,b,ms,end:x}};
-const X=(mi,t)=>{const m=song.lay&&song.lay.ms.find(q=>q.mi===mi);if(!m)return -100;let p=m.xs[0];for(const q of m.xs){if(q[0]<=t)p=q;else{return p[1]+(q[1]-p[1])*(t-p[0])/(q[0]-p[0])}}const e=m.x+m.w-8;return p[1]+(e-p[1])*(t-p[0])/(32-p[0])};
+  const k=avail/tot;let x=x0;for(const m of ms){m.x=x;m.xs=m.xs.map(([t,v])=>[t,x+v*k]);m.w*=k;x+=m.w}
+  return{ms,end:x}};
+const layoutLine=i=>{const [a,b]=lineRange(i),mis=[];for(let mi=a;mi<=b;mi++)mis.push(mi);
+  const x0=i===0?104:LX0,full=LX1-x0;return{i,a,b,...layoutBars(song.bars,mis,x0,mis.length<4?full*mis.length/4:full)}};
+const X=(mi,t)=>{const m=LAY&&LAY.ms.find(q=>q.mi===mi);if(!m)return -100;let p=m.xs[0];for(const q of m.xs){if(q[0]<=t)p=q;else{return p[1]+(q[1]-p[1])*(t-p[0])/(q[0]-p[0])}}const e=m.x+m.w-8;return p[1]+(e-p[1])*(t-p[0])/(32-p[0])};
 const qrest=(x,y)=>`<path d="M${x-3},${y}l7,9l-6,7l6,8c-7,-3-11,1-5,7" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
 const erest=(x,y,n)=>{let s='';for(let k=0;k<n;k++)s+=`<circle cx="${x-k*2}" cy="${y+k*8}" r="3" fill="var(--ink)"/><path d="M${x-k*2},${y+k*8}q5,2 8,-3l-7,${22-k*8}" stroke="var(--ink)" stroke-width="2" fill="none"/>`;return s};
 const drawVoice=(ev,mi,up)=>{
@@ -355,7 +322,7 @@ const drawVoice=(ev,mi,up)=>{
     for(const c of g){
       const x=X(mi,c.t),ys=c.ids.map(i=>SY(SPOS[i])),lo=Math.max(...ys),hi=Math.min(...ys);
       for(const i of c.ids){const y=SY(SPOS[i]);
-        s+=`<g class="nt" data-i="${i==='hho'?'hh':i}" data-m="${mi}" data-t="${c.t}">${SPOS[i]>=10?`<line x1="${x-14}" x2="${x+14}" y1="${SY(10)}" y2="${SY(10)}" stroke="currentColor" stroke-width="2"/>`:''}${XHEAD.has(i)?head(x,y,'x'):head(x,y,'o')}${i==='crash'?ACCENT(x,beamY-14):''}${i==='hho'?OPENMARK(x,beamY-14):''}</g>`}
+        s+=`<g class="nt" data-i="${i==='hho'?'hh':i}" data-m="${mi}" data-t="${c.t}">${SPOS[i]>=10?`<line x1="${x-14}" x2="${x+14}" y1="${SY(10)}" y2="${SY(10)}" stroke="currentColor" stroke-width="2"/>`:''}${XHEAD.has(i)?head(x,y,'x'):head(x,y,'o')}${i==='crash'?ACCENT(x,beamY-14):''}${i==='hho'?OPENMARK(x,beamY-14):''}${[3,6,12].includes(c.d)?`<circle cx="${x+15}" cy="${SPOS[i]%2?y:y-4}" r="3" fill="currentColor"/>`:''}</g>`}
       const stx=x+o,end=c.d>=8&&g.length===1?(up?hi-46:lo+46):beamY;
       s+=`<line x1="${stx}" x2="${stx}" y1="${up?lo:hi}" y2="${end}" stroke="var(--ink)" stroke-width="2"/>`;
       if(g.length===1&&c.d<8)for(let k=0;k<(c.d<=2?2:1);k++){const fy=end+(up?k*9:-k*9);s+=`<path d="M${stx},${fy}c${up?'2,10 14,12 10,26':'2,-10 14,-12 10,-26'}" stroke="var(--ink)" stroke-width="2.4" fill="none"/>`}
@@ -372,13 +339,13 @@ const songSVG=()=>{
   let s='';
   if(!song.data){for(let k=0;k<5;k++)s+=`<line x1="20" x2="${LX1}" y1="${SY(k*2)}" y2="${SY(k*2)}" stroke="var(--ink)" stroke-width="1.6"/>`;
     return s+`<text x="${SONG_W/2}" y="${SY(4)-40}" text-anchor="middle" font-size="24" fill="var(--muted)">「曲を開く」から曲ファイル（.json）を読み込んでね</text>`}
-  const L=song.lay=layoutLine(lineIdx(song.view));
+  const L=LAY=song.lay=layoutLine(lineIdx(song.view));
   for(const m of L.ms)s+=`<rect class="mz" data-mi="${m.mi}" x="${m.x}" y="0" width="${m.w}" height="250"/>`;
   for(let k=0;k<5;k++)s+=`<line x1="20" x2="${L.end}" y1="${SY(k*2)}" y2="${SY(k*2)}" stroke="var(--ink)" stroke-width="1.6"/>`;
   s+=`<rect x="38" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/><rect x="51" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/>`;
   if(L.i===0)s+=`<text x="84" y="${SY(6)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text><text x="84" y="${SY(2)}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text>`;
   s+=`<text x="22" y="${SY(8)-14}" font-size="17" fill="var(--muted)">${L.a+1}</text>`;
-  s+=`<rect id="sph" x="-100" y="40" width="28" height="186" rx="8" fill="var(--accent)" opacity=".16"/>`;
+  s+=`<rect id="sph" style="display:none" x="0" y="40" width="28" height="186" rx="8" fill="var(--accent)" opacity=".16"/>`;
   for(const m of L.ms){const mi=m.mi,x1=m.x+m.w,sec=song.data.sections&&song.data.sections[mi+1],mk=song.data.marks&&song.data.marks[mi+1];
     s+=`<line x1="${x1}" x2="${x1}" y1="${SY(8)}" y2="${SY(0)}" stroke="var(--ink)" stroke-width="${mi===song.bars.length-1?5:2}"/>`;
     if(sec)s+=`<rect x="${m.x+8}" y="2" width="26" height="26" rx="3" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/><text x="${m.x+21}" y="22" text-anchor="middle" font-size="19" font-weight="900" fill="var(--ink)">${esc(sec)}</text>`;
@@ -417,14 +384,14 @@ const songStep=()=>{
     if(!bar.size&&k%8===0)click(t);
     setTimeout(()=>{if(!song.playing)return;
       if(m!==song.shown){song.shown=m;const repaint=!song.lay||m<song.lay.a||m>song.lay.b||!document.getElementById('sph');song.view=m;if(repaint)songShow();else songInfo()}
-      const ph=document.getElementById('sph');if(ph)ph.setAttribute('x',X(m,k)-14);
+      const ph=document.getElementById('sph');if(ph){ph.style.display='';ph.setAttribute('x',X(m,k)-14)}
       if(ids.length){document.querySelectorAll('#staff .nt.now').forEach(n=>n.classList.remove('now'));document.querySelectorAll(`#staff .nt[data-m="${m}"][data-t="${k}"]`).forEach(n=>n.classList.add('now'));for(const id of ids)flash(id==='hho'?'hh':id)}},Math.max(0,(t-ctx.currentTime)*1000));
     song.nextT+=u;song.u++;
     if(song.u>=32){song.u=0;if(song.m+1>=song.bars.length){clearInterval(song.timer);setTimeout(songStop,Math.max(0,(song.nextT-ctx.currentTime)*1000)+1500);return}song.m++}
   }
 };
 const songStart=()=>{select(null);ac();song.playing=true;song.m=song.view;song.u=0;song.shown=-1;song.nextT=ctx.currentTime+.1;$('songPlay').textContent='■ 停止';songStep();song.timer=setInterval(()=>{if(song.playing)songStep()},25)};
-const songStop=()=>{song.playing=false;clearInterval(song.timer);$('songPlay').textContent='▶ 再生';const ph=document.getElementById('sph');if(ph)ph.setAttribute('x',-100);document.querySelectorAll('#staff .nt.now').forEach(n=>n.classList.remove('now'))};
+const songStop=()=>{song.playing=false;clearInterval(song.timer);$('songPlay').textContent='▶ 再生';const ph=document.getElementById('sph');if(ph)ph.style.display='none';document.querySelectorAll('#staff .nt.now').forEach(n=>n.classList.remove('now'))};
 $('songPlay').addEventListener('click',()=>{if(!song.data)return $('songFile').click();if(song.playing)return songStop();songStart()});
 $('songTempo').addEventListener('input',e=>{$('songBpm').textContent=e.target.value});
 $('songTempoReset').addEventListener('click',()=>{if(!song.data)return;$('songTempo').value=+song.data.tempo||100;$('songBpm').textContent=$('songTempo').value});
@@ -434,6 +401,75 @@ $('songNext').addEventListener('click',()=>{if(!song.data)return;const i=lineIdx
 $('songSecs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)seek(+b.dataset.m-1,true)});
 $('songFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;f.text().then(t=>loadSongJSON(t,true));e.target.value=''});
 try{const saved=localStorage.getItem('drum-song');if(saved)loadSongJSON(saved,false)}catch(e){}
+
+/* ---------- phrase samples: standard textbook patterns written for this app (unit 8 = quarter note, 32 = one 4/4 bar) ---------- */
+const PH_BEAT='0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh';
+const PH_CRASH='0:crash+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh';
+const PHR=[
+ {cat:'8ビート',bpm:90,items:[
+  {n:'基本',d:'ハイハットは8分で8回、スネアは2・4拍目、バスドラは1・3拍目。すべての基本。',m:[PH_BEAT]},
+  {n:'3拍目の裏にキック',d:'3拍目の「&」にバスドラを足す。いちばんよく使う形。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hh']},
+  {n:'1拍目の裏にキック',d:'1拍目の「&」にバスドラ。前に進む感じが出る。',m:['0:hh+bd 4:hh+bd 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh']},
+  {n:'2拍目の裏にキック',d:'2拍目の「&」にバスドラ。スネアのすぐ後に踏む。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh+bd 16:hh+bd 20:hh 24:hh+sn 28:hh']},
+  {n:'オープンハイハット',d:'4拍目の「&」でハイハットを開く（上に○）。次の1拍目で閉じる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hho']},
+  {n:'ライドで刻む',d:'ハイハットの代わりにライドシンバルで8分を刻む。サビなどで使う。',m:['0:ride+bd 4:ride 8:ride+sn 12:ride 16:ride+bd 20:ride+bd 24:ride+sn 28:ride']}]},
+ {cat:'16ビート',bpm:80,items:[
+  {n:'基本',d:'ハイハットを16分で刻む（1拍に4回）。スネアは2・4拍目、バスドラは1・3拍目。',m:['0:hh+bd 2:hh 4:hh 6:hh 8:hh+sn 10:hh 12:hh 14:hh 16:hh+bd 18:hh 20:hh 22:hh 24:hh+sn 26:hh 28:hh 30:hh']},
+  {n:'1拍目の最後にキック',d:'1拍目の4つ目の16分にバスドラ。跳ねる感じが出る。',m:['0:hh+bd 2:hh 4:hh 6:hh+bd 8:hh+sn 10:hh 12:hh 14:hh 16:hh+bd 18:hh 20:hh 22:hh 24:hh+sn 26:hh 28:hh 30:hh']},
+  {n:'キック2か所',d:'1拍目と3拍目の、それぞれ4つ目の16分にバスドラ。',m:['0:hh+bd 2:hh 4:hh 6:hh+bd 8:hh+sn 10:hh 12:hh 14:hh 16:hh+bd 18:hh 20:hh 22:hh+bd 24:hh+sn 26:hh 28:hh 30:hh']},
+  {n:'2拍目の16分にキック',d:'2拍目の2つ目の16分と、3拍目の「&」にバスドラ。',m:['0:hh+bd 2:hh 4:hh 6:hh 8:hh+sn 10:hh+bd 12:hh 14:hh 16:hh+bd 18:hh 20:hh+bd 22:hh 24:hh+sn 26:hh 28:hh 30:hh']}]},
+ {cat:'4つ打ち',bpm:120,items:[
+  {n:'基本',d:'バスドラを4分で4回。ハイハットは裏（&）だけ。ダンス系の定番。',m:['0:bd 4:hh 8:bd+sn 12:hh 16:bd 20:hh 24:bd+sn 28:hh']},
+  {n:'裏でオープン',d:'裏のハイハットを開き（○）、表でペダルを踏んで閉じる。ディスコ風。',m:['0:bd+hp 4:hho 8:bd+sn+hp 12:hho 16:bd+hp 20:hho 24:bd+sn+hp 28:hho']}]},
+ {cat:'ハーフタイム',bpm:80,items:[
+  {n:'基本',d:'スネアを3拍目だけにすると、テンポが半分になったように聞こえる。',m:['0:hh+bd 4:hh 8:hh 12:hh 16:hh+sn 20:hh 24:hh 28:hh']},
+  {n:'キックを足す',d:'2拍目の「&」にもバスドラを入れて、重さを出す。',m:['0:hh+bd 4:hh 8:hh 12:hh+bd 16:hh+sn 20:hh 24:hh 28:hh']}]},
+ {cat:'フィルイン',bpm:90,items:[
+  {n:'スネア16分',d:'4拍目をスネアの16分4つで埋める。次の小節の頭でクラッシュ。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:sn 26:sn 28:sn 30:sn',PH_CRASH]},
+  {n:'タムを下る',d:'4拍目でスネア→ハイタム→ロータム→フロアタムと下っていく。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:sn 26:tom1 28:tom2 30:ft',PH_CRASH]},
+  {n:'2拍のフィル',d:'3・4拍目の2拍分を使う。同じ太鼓を2回ずつ叩いて下りる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:sn 18:sn 20:tom1 22:tom1 24:tom2 26:tom2 28:ft 30:ft',PH_CRASH]}]}
+];
+const phr={c:0,i:0,bars:[],playing:false,m:0,u:0,nextT:0,timer:null,lay:null,shown:-1};
+const phrItem=()=>PHR[phr.c].items[phr.i];
+const PH_X0=100,PH_X1=986;
+const phrSVG=()=>{
+  phr.bars=parseSong({measures:phrItem().m});const n=phr.bars.length,mis=[...Array(n).keys()];
+  const L=LAY=phr.lay=layoutBars(phr.bars,mis,PH_X0,PH_X1-PH_X0);
+  let s='';for(let k=0;k<5;k++)s+=`<line x1="20" x2="${L.end}" y1="${SY(k*2)}" y2="${SY(k*2)}" stroke="var(--ink)" stroke-width="1.6"/>`;
+  s+=`<rect x="38" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/><rect x="51" y="${SY(6)}" width="7" height="${SY(2)-SY(6)}" fill="var(--ink)"/>`;
+  for(const yy of [SY(6),SY(2)])s+=`<text x="82" y="${yy}" dominant-baseline="central" text-anchor="middle" font-size="34" font-weight="900" fill="var(--ink)" font-family="Georgia,serif">4</text>`;
+  s+=`<rect id="pph" style="display:none" x="0" y="40" width="28" height="186" rx="8" fill="var(--accent)" opacity=".16"/>`;
+  for(const m of L.ms){const x1=m.x+m.w,last=m.mi===n-1;
+    if(last)s+=`<line x1="${x1-10}" x2="${x1-10}" y1="${SY(8)}" y2="${SY(0)}" stroke="var(--ink)" stroke-width="2"/><rect x="${x1-5}" y="${SY(8)}" width="5" height="${SY(0)-SY(8)}" fill="var(--ink)"/><circle cx="${x1-18}" cy="${SY(5)}" r="3" fill="var(--ink)"/><circle cx="${x1-18}" cy="${SY(3)}" r="3" fill="var(--ink)"/>`;
+    else s+=`<line x1="${x1}" x2="${x1}" y1="${SY(8)}" y2="${SY(0)}" stroke="var(--ink)" stroke-width="2"/>`;
+    s+=drawVoice(phr.bars[m.mi],m.mi,true)+drawVoice(phr.bars[m.mi],m.mi,false);
+    for(let b=0;b<4;b++)for(const h of [0,4])s+=`<text class="cnt" data-m="${m.mi}" data-c="${b*8+h}" x="${X(m.mi,b*8+h)}" y="246">${h?'&amp;':b+1}</text>`;
+  }
+  return s};
+const phrBar=()=>{
+  $('phrCats').innerHTML=PHR.map((g,k)=>`<button class="btn chip${k===phr.c?' cur':''}" data-c="${k}">${esc(g.cat)}</button>`).join('');
+  $('phrList').innerHTML=PHR[phr.c].items.map((it,k)=>`<button class="btn chip${k===phr.i?' cur':''}" data-i="${k}">${k+1}. ${esc(it.n)}</button>`).join('');
+  const it=phrItem();$('phrInfo').textContent=it.d};
+const phrShow=()=>{$('staff').innerHTML=phrSVG();phrBar();select(st.sel)};
+const phrStep=()=>{
+  const u=60/+$('phrTempo').value/8;
+  while(phr.nextT<ctx.currentTime+.12){
+    const m=phr.m,k=phr.u,t=phr.nextT,ids=(phr.bars[m]&&phr.bars[m].get(k))||[];
+    for(const id of ids)sound(id==='hho'?'hh':id,t,id);
+    setTimeout(()=>{if(!phr.playing)return;const ph=document.getElementById('pph');if(ph){ph.style.display='';ph.setAttribute('x',X(m,k)-14)}
+      document.querySelectorAll('#staff .cnt').forEach(c=>c.classList.toggle('now',+c.dataset.m===m&&+c.dataset.c===k-k%4));
+      if(ids.length){document.querySelectorAll('#staff .nt.now').forEach(x=>x.classList.remove('now'));document.querySelectorAll(`#staff .nt[data-m="${m}"][data-t="${k}"]`).forEach(x=>x.classList.add('now'));for(const id of ids)flash(id==='hho'?'hh':id)}},Math.max(0,(t-ctx.currentTime)*1000));
+    phr.nextT+=u;phr.u++;if(phr.u>=32){phr.u=0;phr.m=(phr.m+1)%Math.max(1,phr.bars.length)}
+  }};
+const phrStart=()=>{select(null);ac();phr.playing=true;phr.m=0;phr.u=0;phr.nextT=ctx.currentTime+.1;$('phrPlay').textContent='■ 停止';phrStep();phr.timer=setInterval(()=>{if(phr.playing)phrStep()},25)};
+const phrStop=()=>{phr.playing=false;clearInterval(phr.timer);$('phrPlay').textContent='▶ 再生';const ph=document.getElementById('pph');if(ph)ph.style.display='none';document.querySelectorAll('#staff .nt.now, #staff .cnt.now').forEach(x=>x.classList.remove('now'))};
+const phrPick=(c,i)=>{const was=phr.playing;if(was)phrStop();if(c!==phr.c){phr.c=c;$('phrTempo').value=PHR[c].bpm;$('phrBpm').textContent=PHR[c].bpm}phr.i=i;store.set('phr',c+','+i);phrShow();if(was)phrStart()};
+$('phrPlay').addEventListener('click',()=>{if(phr.playing)phrStop();else phrStart()});
+$('phrTempo').addEventListener('input',e=>{$('phrBpm').textContent=e.target.value});
+$('phrTempoReset').addEventListener('click',()=>{$('phrTempo').value=PHR[phr.c].bpm;$('phrBpm').textContent=PHR[phr.c].bpm});
+$('phrCats').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)phrPick(+b.dataset.c,0)});
+$('phrList').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)phrPick(phr.c,+b.dataset.i)});
+{const [c,i]=String(store.get('phr','0,0')).split(',').map(Number);if(PHR[c]&&PHR[c].items[i]){phr.c=c;phr.i=i}$('phrTempo').value=PHR[phr.c].bpm;$('phrBpm').textContent=PHR[phr.c].bpm}
 
 /* ---------- input ---------- */
 document.addEventListener('pointerdown',e=>{
@@ -450,9 +486,9 @@ document.addEventListener('pointerdown',e=>{
   }
   sound(id);flash(id);select(id);
 });
-const setMode=m=>{if(st.playing)stop();if(song.playing)songStop();st.mode=m;store.set('mode',m);render()};
+const setMode=m=>{if(phr.playing)phrStop();if(song.playing)songStop();st.mode=m;store.set('mode',m);render()};
 $('m-map').addEventListener('click',()=>setMode('map'));
-$('m-beat').addEventListener('click',()=>setMode('beat'));
+$('m-phrase').addEventListener('click',()=>setMode('phrase'));
 $('m-song').addEventListener('click',()=>setMode('song'));
 const lblBox=$('showLbl');
 lblBox.checked=store.get('lbl','1')==='1';
