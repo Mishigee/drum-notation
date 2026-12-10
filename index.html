@@ -311,8 +311,9 @@ const layoutLine=i=>{const [a,b]=lineRange(i),mis=[];for(let mi=a;mi<=b;mi++)mis
 const X=(mi,t)=>{const m=LAY&&LAY.ms.find(q=>q.mi===mi);if(!m)return -100;let p=m.xs[0];for(const q of m.xs){if(q[0]<=t)p=q;else{return p[1]+(q[1]-p[1])*(t-p[0])/(q[0]-p[0])}}const e=m.x+m.w-8;return p[1]+(e-p[1])*(t-p[0])/(32-p[0])};
 const qrest=(x,y)=>`<path d="M${x-3},${y}l7,9l-6,7l6,8c-7,-3-11,1-5,7" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linejoin="round"/>`;
 const erest=(x,y,n)=>{let s='';for(let k=0;k<n;k++)s+=`<circle cx="${x-k*2}" cy="${y+k*8}" r="3" fill="var(--ink)"/><path d="M${x-k*2},${y+k*8}q5,2 8,-3l-7,${22-k*8}" stroke="var(--ink)" stroke-width="2" fill="none"/>`;return s};
-const drawVoice=(ev,mi,up)=>{
+const drawVoice=(ev,mi,up,skipEmpty)=>{
   const cols=[...ev.entries()].map(([t,ids])=>({t,ids:ids.filter(i=>HANDS.has(i)===up)})).filter(c=>c.ids.length).sort((a,b)=>a.t-b.t);
+  if(skipEmpty&&!cols.length)return '';
   let s='';const beamY=up?50:212,ry=up?108:176,o=up?7.6:-7.6;
   for(let b=0;b<4;b++){
     const g=cols.filter(c=>c.t>=b*8&&c.t<b*8+8);
@@ -406,13 +407,26 @@ try{const saved=localStorage.getItem('drum-song');if(saved)loadSongJSON(saved,fa
 const PH_BEAT='0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh';
 const PH_CRASH='0:crash+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh';
 const PHR=[
- {cat:'8ビート',bpm:90,items:[
+ {cat:'8ビート初級',bpm:80,items:[
   {n:'基本',d:'ハイハットは8分で8回、スネアは2・4拍目、バスドラは1・3拍目。すべての基本。',m:[PH_BEAT]},
+  {n:'4分のハイハット',d:'ハイハットを4分（1拍に1回）にした、いちばんやさしい形。まずはここから。',m:['0:hh+bd 8:hh+sn 16:hh+bd 24:hh+sn']},
   {n:'3拍目の裏にキック',d:'3拍目の「&」にバスドラを足す。いちばんよく使う形。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hh']},
   {n:'1拍目の裏にキック',d:'1拍目の「&」にバスドラ。前に進む感じが出る。',m:['0:hh+bd 4:hh+bd 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh']},
+  {n:'キックを4分で',d:'バスドラを毎拍踏む。足を一定に保つ練習にもなる。',m:['0:hh+bd 4:hh 8:hh+sn+bd 12:hh 16:hh+bd 20:hh 24:hh+sn+bd 28:hh']}]},
+ {cat:'8ビート中級',bpm:95,items:[
   {n:'2拍目の裏にキック',d:'2拍目の「&」にバスドラ。スネアのすぐ後に踏む。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh+bd 16:hh+bd 20:hh 24:hh+sn 28:hh']},
-  {n:'オープンハイハット',d:'4拍目の「&」でハイハットを開く（上に○）。次の1拍目で閉じる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hho']},
-  {n:'ライドで刻む',d:'ハイハットの代わりにライドシンバルで8分を刻む。サビなどで使う。',m:['0:ride+bd 4:ride 8:ride+sn 12:ride 16:ride+bd 20:ride+bd 24:ride+sn 28:ride']}]},
+  {n:'4拍目の裏にキック',d:'4拍目の「&」にバスドラ。次の小節の1拍目に流れ込む。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:hh+sn 28:hh+bd']},
+  {n:'裏のキック2か所',d:'1拍目と3拍目の「&」にバスドラ。8ビートでよく出てくる組み合わせ。',m:['0:hh+bd 4:hh+bd 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hh']},
+  {n:'3拍目を抜く',d:'3拍目の頭にバスドラを入れず、2拍目と3拍目の「&」で踏む。シンコペーションの入口。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh+bd 16:hh 20:hh+bd 24:hh+sn 28:hh']},
+  {n:'4拍目の裏にスネア',d:'4拍目の「&」にもスネアを入れて、次の小節へつなぐ。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hh+sn']},
+  {n:'2小節パターン',d:'1小節目と2小節目でバスドラの位置を変える。2小節で1セット。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hh','0:hh+bd 4:hh 8:hh+sn 12:hh+bd 16:hh 20:hh+bd 24:hh+sn 28:hh']}]},
+ {cat:'8ビート上級',bpm:110,items:[
+  {n:'16分のキック',d:'ハイハットは8分のまま、バスドラを16分の位置（1拍目と3拍目の最後）に入れる。',m:['0:hh+bd 4:hh 6:bd 8:hh+sn 12:hh 16:hh+bd 20:hh 22:bd 24:hh+sn 28:hh']},
+  {n:'キックの連打',d:'2拍目の最後の16分と3拍目の頭で、バスドラを2連続で踏む。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 14:bd 16:hh+bd 20:hh 24:hh+sn 28:hh']},
+  {n:'16分のスネア',d:'4拍目の直前の16分にもスネア。手の細かい動きが必要。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 22:sn 24:hh+sn 28:hh']},
+  {n:'裏打ちハイハット',d:'ハイハットを「&」だけで叩き、表はバスドラとスネアだけ。手足がバラバラに動く。',m:['0:bd 4:hh 8:sn 12:hh 16:bd 20:hh 24:sn 28:hh']},
+  {n:'オープン2か所',d:'2拍目と4拍目の「&」でハイハットを開く（○）。すぐ次の拍で閉じる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hho 16:hh+bd 20:hh+bd 24:hh+sn 28:hho']},
+  {n:'2小節目の終わりにフィル',d:'1小節目はふつうの8ビート、2小節目の4拍目で短いフィル。曲の中でよく使う流れ。',m:[PH_BEAT,'0:hh+bd 4:hh 8:hh+sn 12:hh+bd 16:hh+bd 20:hh 24:sn 26:sn 28:tom1 30:ft']}]},
  {cat:'16ビート',bpm:80,items:[
   {n:'基本',d:'ハイハットを16分で刻む（1拍に4回）。スネアは2・4拍目、バスドラは1・3拍目。',m:['0:hh+bd 2:hh 4:hh 6:hh 8:hh+sn 10:hh 12:hh 14:hh 16:hh+bd 18:hh 20:hh 22:hh 24:hh+sn 26:hh 28:hh 30:hh']},
   {n:'1拍目の最後にキック',d:'1拍目の4つ目の16分にバスドラ。跳ねる感じが出る。',m:['0:hh+bd 2:hh 4:hh 6:hh+bd 8:hh+sn 10:hh 12:hh 14:hh 16:hh+bd 18:hh 20:hh 22:hh 24:hh+sn 26:hh 28:hh 30:hh']},
@@ -427,7 +441,33 @@ const PHR=[
  {cat:'フィルイン',bpm:90,items:[
   {n:'スネア16分',d:'4拍目をスネアの16分4つで埋める。次の小節の頭でクラッシュ。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:sn 26:sn 28:sn 30:sn',PH_CRASH]},
   {n:'タムを下る',d:'4拍目でスネア→ハイタム→ロータム→フロアタムと下っていく。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh 24:sn 26:tom1 28:tom2 30:ft',PH_CRASH]},
-  {n:'2拍のフィル',d:'3・4拍目の2拍分を使う。同じ太鼓を2回ずつ叩いて下りる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:sn 18:sn 20:tom1 22:tom1 24:tom2 26:tom2 28:ft 30:ft',PH_CRASH]}]}
+  {n:'2拍のフィル',d:'3・4拍目の2拍分を使う。同じ太鼓を2回ずつ叩いて下りる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:sn 18:sn 20:tom1 22:tom1 24:tom2 26:tom2 28:ft 30:ft',PH_CRASH]}]},
+ {cat:'シンバルの使い分け',bpm:90,items:[
+  {n:'クラッシュで区切る',d:'まとまりの頭（ここでは2小節ごと）でクラッシュを鳴らす。上に「＞」が付いた×がクラッシュ。',m:[PH_CRASH,PH_BEAT]},
+  {n:'ライドで刻む',d:'ハイハットの代わりにライドシンバルで8分を刻む。サビなどで使う。',m:['0:ride+bd 4:ride 8:ride+sn 12:ride 16:ride+bd 20:ride+bd 24:ride+sn 28:ride']},
+  {n:'ハイハット→ライド',d:'1小節目はハイハット、2小節目はクラッシュで区切ってライドに持ちかえる。Aメロからサビへの切り替えでよく使う。',m:[PH_BEAT,'0:crash+bd 4:ride 8:ride+sn 12:ride 16:ride+bd 20:ride 24:ride+sn 28:ride']},
+  {n:'ライド＋ハイハットペダル',d:'右手はライド、左足でハイハットを2・4拍目に踏む（いちばん下の×）。',m:['0:ride+bd 4:ride 8:ride+sn+hp 12:ride 16:ride+bd 20:ride 24:ride+sn+hp 28:ride']},
+  {n:'オープンハイハット',d:'4拍目の「&」でハイハットを開く（上に○）。次の1拍目で閉じる。',m:['0:hh+bd 4:hh 8:hh+sn 12:hh 16:hh+bd 20:hh+bd 24:hh+sn 28:hho']},
+  {n:'キメでクラッシュ',d:'曲の決めどころで、クラッシュとバスドラを同時に鳴らす（1拍目・2拍目の裏・4拍目）。',m:['0:crash+bd 12:crash+bd 24:crash+bd']}]},
+ {cat:'基礎：手',bpm:80,items:[
+  {n:'スネア4分',d:'スネアを1拍に1回。右・左・右・左と交互に叩く。',m:['0:sn 8:sn 16:sn 24:sn']},
+  {n:'スネア8分',d:'1拍に2回。「1 & 2 &」と数えながら一定の音量で。',m:['0:sn 4:sn 8:sn 12:sn 16:sn 20:sn 24:sn 28:sn']},
+  {n:'スネア16分',d:'1拍に4回。テンポを落として、粒をそろえる。',m:['0:sn 2:sn 4:sn 6:sn 8:sn 10:sn 12:sn 14:sn 16:sn 18:sn 20:sn 22:sn 24:sn 26:sn 28:sn 30:sn']},
+  {n:'8分→16分',d:'前半2拍は8分、後半2拍は16分。音符の細かさが変わる瞬間に気をつける。',m:['0:sn 4:sn 8:sn 12:sn 16:sn 18:sn 20:sn 22:sn 24:sn 26:sn 28:sn 30:sn']},
+  {n:'タム回し（8分）',d:'スネア→ハイタム→ロータム→フロアタムを2回ずつ。太鼓の移動に慣れる。',m:['0:sn 4:sn 8:tom1 12:tom1 16:tom2 20:tom2 24:ft 28:ft']},
+  {n:'タム回し（16分）',d:'同じ流れを16分で4回ずつ。フィルインの土台になる。',m:['0:sn 2:sn 4:sn 6:sn 8:tom1 10:tom1 12:tom1 14:tom1 16:tom2 18:tom2 20:tom2 22:tom2 24:ft 26:ft 28:ft 30:ft']}]},
+ {cat:'基礎：足',bpm:80,items:[
+  {n:'バスドラ4分',d:'右足で1拍に1回。かかとの位置と音量を一定に。',m:['0:bd 8:bd 16:bd 24:bd']},
+  {n:'バスドラ8分',d:'1拍に2回。速くなっても走らないように。',m:['0:bd 4:bd 8:bd 12:bd 16:bd 20:bd 24:bd 28:bd']},
+  {n:'バスドラ＋ハイハットペダル',d:'1・3拍目は右足でバスドラ、2・4拍目は左足でハイハットペダル。',m:['0:bd 8:hp 16:bd 24:hp']},
+  {n:'裏のバスドラ',d:'「&」だけでバスドラを踏む。表は数えるだけ。',m:['4:bd 12:bd 20:bd 28:bd']},
+  {n:'バスドラ16分の2連',d:'各拍の頭とその次の16分で2回続けて踏む。上級者向け。',m:['0:bd 2:bd 8:bd 10:bd 16:bd 18:bd 24:bd 26:bd']}]},
+ {cat:'基礎：手足',bpm:80,items:[
+  {n:'ハイハット＋バスドラ',d:'右手でハイハットを8分、右足でバスドラを4分。スネアなしで2つだけ合わせる。',m:['0:hh+bd 4:hh 8:hh+bd 12:hh 16:hh+bd 20:hh 24:hh+bd 28:hh']},
+  {n:'ハイハット＋スネア',d:'ハイハット8分に、2・4拍目のスネアを足す。足はお休み。',m:['0:hh 4:hh 8:hh+sn 12:hh 16:hh 20:hh 24:hh+sn 28:hh']},
+  {n:'バスドラとスネアを交互',d:'表でバスドラ、裏でスネア。手と足を交互に動かす。',m:['0:bd 4:sn 8:bd 12:sn 16:bd 20:sn 24:bd 28:sn']},
+  {n:'4点（左足も）',d:'8ビートに、2・4拍目のハイハットペダル（左足）を足す。両手両足を全部使う。',m:['0:hh+bd 4:hh 8:hh+sn+hp 12:hh 16:hh+bd 20:hh 24:hh+sn+hp 28:hh']},
+  {n:'バスドラとスネアの16分',d:'16分でバスドラ・スネアを交互に。手足の切り替えを速くする上級練習。',m:['0:bd 2:sn 4:bd 6:sn 8:bd 10:sn 12:bd 14:sn 16:bd 18:sn 20:bd 22:sn 24:bd 26:sn 28:bd 30:sn']}]}
 ];
 const phr={c:0,i:0,bars:[],playing:false,m:0,u:0,nextT:0,timer:null,lay:null,shown:-1};
 const phrItem=()=>PHR[phr.c].items[phr.i];
@@ -442,7 +482,7 @@ const phrSVG=()=>{
   for(const m of L.ms){const x1=m.x+m.w,last=m.mi===n-1;
     if(last)s+=`<line x1="${x1-10}" x2="${x1-10}" y1="${SY(8)}" y2="${SY(0)}" stroke="var(--ink)" stroke-width="2"/><rect x="${x1-5}" y="${SY(8)}" width="5" height="${SY(0)-SY(8)}" fill="var(--ink)"/><circle cx="${x1-18}" cy="${SY(5)}" r="3" fill="var(--ink)"/><circle cx="${x1-18}" cy="${SY(3)}" r="3" fill="var(--ink)"/>`;
     else s+=`<line x1="${x1}" x2="${x1}" y1="${SY(8)}" y2="${SY(0)}" stroke="var(--ink)" stroke-width="2"/>`;
-    s+=drawVoice(phr.bars[m.mi],m.mi,true)+drawVoice(phr.bars[m.mi],m.mi,false);
+    {const hasUp=phr.bars.some(b=>[...b.values()].flat().some(i=>HANDS.has(i))),hasDn=phr.bars.some(b=>[...b.values()].flat().some(i=>!HANDS.has(i)));s+=drawVoice(phr.bars[m.mi],m.mi,true,!hasUp)+drawVoice(phr.bars[m.mi],m.mi,false,!hasDn)}
     for(let b=0;b<4;b++)for(const h of [0,4])s+=`<text class="cnt" data-m="${m.mi}" data-c="${b*8+h}" x="${X(m.mi,b*8+h)}" y="246">${h?'&amp;':b+1}</text>`;
   }
   return s};
